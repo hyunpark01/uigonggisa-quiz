@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>의공기사 필기 퀴즈</title>
+<style>
+  :root { --bg:#f7f5f0; --card:#fff; --ink:#2b2620; --accent:#5b4636; --line:#e5ded2; --ok:#2e7d4f; --bad:#b3402e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Noto Sans KR",sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:24px; margin:8px 0 4px; }
+  .sub { color:#7a6f60; font-size:14px; margin-bottom:20px; }
+  .subjects { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:16px; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line); background:var(--card); border-radius:12px; padding:14px 10px; }
+  button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .meta { font-size:13px; color:#7a6f60; margin-bottom:8px; }
+  .q { font-size:18px; font-weight:600; line-height:1.5; margin-bottom:16px; }
+  .choice { display:block; width:100%; text-align:left; margin-bottom:8px; line-height:1.5; }
+  .choice.correct { border-color:var(--ok); background:#eaf5ee; }
+  .choice.wrong { border-color:var(--bad); background:#fbeeec; }
+  .explain { display:none; margin-top:14px; padding:14px; background:#faf7f1; border-radius:12px; line-height:1.6; font-size:15px; }
+  .nav { display:flex; gap:10px; margin-top:16px; }
+  .nav button { flex:1; }
+  .stats { margin-top:20px; font-size:14px; line-height:1.8; }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin:2px 0 8px; }
+  .bar > div { height:100%; background:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>의공기사 필기 퀴즈</h1>
+  <div class="sub">큐넷 출제기준 1~5과목 · 과목을 골라 풀어 보세요</div>
+  <div class="subjects" id="subjects"></div>
+  <div class="card">
+    <div class="meta" id="meta"></div>
+    <div class="q" id="question"></div>
+    <div id="choices"></div>
+    <div class="explain" id="explain"></div>
+    <div class="nav">
+      <button id="prev">이전</button>
+      <button id="next">다음</button>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+</div>
+<script>
+const SUBJECTS = ["전체","1과목 기초의학","2과목 공학","3과목 구조원리","4과목 인허가","5과목 관리"];
+const QUESTIONS = [
+ {s:1,q:"휴지막전위가 약 −70mV로 유지되는 주된 이유는?",c:["Na⁺-K⁺ 펌프가 3Na⁺ 배출·2K⁺ 유입","Cl⁻ 채널 개방","Ca²⁺ 유입","ATP 합성"],a:0,e:"Na⁺-K⁺ ATPase는 ATP 1개를 써서 Na⁺ 3개를 내보내고 K⁺ 2개를 들여와 세포 안을 음전위로 유지합니다."},
+ {s:1,q:"심전도에서 QRS 복합파가 나타내는 것은?",c:["심방 탈분극","심실 탈분극","심실 재분극","심방 재분극"],a:1,e:"P파는 심방 탈분극, QRS는 심실 탈분극, T파는 심실 재분극입니다. ⚠️ 심방 재분극은 QRS에 가려져 보이지 않습니다."},
+ {s:1,q:"산소해리곡선이 우측으로 이동하는 조건은?",c:["pH 상승","체온 하강","CO₂ 분압 상승","2,3-BPG 감소"],a:2,e:"CO₂ 증가, pH 하강, 체온 상승, 2,3-BPG 증가 시 우측 이동해 조직에 산소를 더 쉽게 내줍니다(보어 효과)."},
+ {s:1,q:"생체재료로 티타늄이 선호되는 가장 큰 이유는?",c:["전기전도도","내식성과 골유착","투명도","저가"],a:1,e:"티타늄은 표면 산화막으로 부식에 강하고 뼈와 직접 결합(골유착)해 임플란트에 널리 쓰입니다."},
+ {s:2,q:"휘트스톤 브리지 평형 조건은?",c:["R₁R₄=R₂R₃","R₁+R₄=R₂+R₃","모든 저항이 달라야 함","전원이 없어야 함"],a:0,e:"대각 저항의 곱이 같을 때 출력 전압이 0이 됩니다. R₁/R₂=R₃/R₄와 같은 식입니다."},
+ {s:2,q:"차동증폭기의 CMRR이 높다는 의미는?",c:["공통모드 신호를 잘 제거","이득이 낮음","대역폭이 좁음","입력 임피던스가 낮음"],a:0,e:"CMRR은 차동 이득과 공통모드 이득의 비로, 높을수록 잡음(공통 신호) 제거 능력이 좋습니다. ECG 증폭기의 핵심 지표입니다."},
+ {s:2,q:"신호 최고주파수가 250Hz일 때 최소 표본화 주파수는?",c:["125Hz","250Hz","500Hz","1000Hz"],a:2,e:"나이퀴스트 정리: 표본화 주파수는 신호 최고주파수의 2배 이상이어야 합니다."},
+ {s:2,q:"스트레인게이지의 게이지율(GF)이 나타내는 것은?",c:["온도 민감도","변형률 대비 저항 변화율 비","최대 하중","절연 저항"],a:1,e:"GF = (ΔR/R)/ε 로, 변형에 대한 저항 변화의 민감도를 나타냅니다."},
+ {s:3,q:"제세동기에서 축전기에 저장되는 에너지를 결정하는 식은?",c:["E=CV","E=½CV²","E=V²/R","E=IR²"],a:1,e:"축전기 에너지 E=½CV². 전압을 2배로 하면 에너지는 4배가 됩니다. ⚠️ 단위 J 확인."},
+ {s:3,q:"초음파 영상에서 주파수를 높이면?",c:["투과 깊이 증가, 해상도 감소","투과 깊이 감소, 해상도 증가","둘 다 증가","둘 다 감소"],a:1,e:"고주파는 파장이 짧아 해상도가 좋지만 감쇠가 커서 깊이 들어가지 못합니다."},
+ {s:3,q:"인공호흡기에서 PEEP의 목적은?",c:["호기말 폐포 허탈 방지","흡기 압력 감소","호흡수 증가","산소 농도 감소"],a:0,e:"호기말양압(PEEP)은 호기 끝에도 압력을 유지해 폐포가 주저앉지 않게 하고 산소화를 개선합니다."},
+ {s:3,q:"MRI에서 T1 강조영상의 특징은?",c:["물이 밝게","지방이 밝게","뼈가 밝게","공기가 밝게"],a:1,e:"T1 강조영상에서는 지방이 밝고 물이 어둡습니다. T2에서는 반대입니다. ⚠️ 자주 바뀌어 출제됩니다."},
+ {s:4,q:"의료기기 등급분류의 기준은?",c:["가격","위해도","크기","제조국"],a:1,e:"인체에 미치는 위해도에 따라 1~4등급으로 분류합니다."},
+ {s:4,q:"GMP 심사의 주된 목적은?",c:["광고 규제","제조 및 품질관리 체계 확인","가격 결정","수입 제한"],a:1,e:"GMP는 제조소가 품질관리 기준을 갖추었는지 확인하는 제도입니다."},
+ {s:4,q:"의료기기 허가와 신고의 구분 기준은?",c:["등급과 품목","회사 규모","판매 채널","색상"],a:0,e:"등급과 품목에 따라 신고·인증·허가로 나뉩니다."},
+ {s:4,q:"임상시험계획 승인이 필요한 경우는?",c:["모든 의료기기","인체 적용 임상시험을 하려는 경우","수입만 하는 경우","광고하는 경우"],a:1,e:"사람을 대상으로 임상시험을 하려면 식약처장의 승인이 필요합니다."},
+ {s:5,q:"CF형 접촉부의 환자누설전류 정상상태 한도는?",c:["10µA","50µA","100µA","500µA"],a:0,e:"CF형은 심장 직결이라 가장 엄격합니다. 정상상태 10µA, 단일고장상태 50µA. ⚠️ B·BF형은 100/500µA입니다."},
+ {s:5,q:"보호접지의 목적은?",c:["노이즈 제거만","고장 시 누설전류를 대지로 흘려 감전 방지","전압 상승","절연 강화"],a:1,e:"절연 고장 시 외함 전위를 낮추고 고장전류를 대지로 흘려 보호장치가 동작하게 합니다."},
+ {s:5,q:"예방점검(PM)의 핵심 목적은?",c:["고장 후 수리","고장 전 이상 발견과 안전 유지","폐기 결정","구매 협상"],a:1,e:"PM은 계획적으로 점검해 고장과 안전사고를 미리 막는 활동입니다."},
+ {s:5,q:"의료기기 안전관리책임자를 두어야 하는 기관 기준과 가장 관련 깊은 것은?",c:["병상 수 등 법령 기준","직원 수만","건물 연면적만","매출"],a:0,e:"의료법상 일정 병상 수 이상의 의료기관은 안전관리책임자를 두어야 합니다."}
+];
+let subject = 0, index = 0, answered = {};
+const $ = id => document.getElementById(id);
+function list(){ return QUESTIONS.map((q,i)=>({...q,i})).filter(q=>subject===0||q.s===subject); }
+function renderSubjects(){
+  $("subjects").innerHTML = SUBJECTS.map((name,i)=>`<button class="${i===subject?'active':''}" onclick="setSubject(${i})">${name}</button>`).join("");
+}
+function setSubject(i){ subject=i; index=0; render(); }
+function render(){
+  renderSubjects();
+  const items = list(), item = items[index];
+  $("meta").textContent = `${SUBJECTS[item.s]} · ${index+1} / ${items.length}`;
+  $("question").textContent = item.q;
+  const picked = answered[item.i];
+  $("choices").innerHTML = item.c.map((text,j)=>{
+    let cls = "choice";
+    if(picked !== undefined){ if(j===item.a) cls+=" correct"; else if(j===picked) cls+=" wrong"; }
+    return `<button class="${cls}" onclick="pick(${item.i},${j})">${"①②③④"[j]} ${text}</button>`;
+  }).join("");
+  const ex = $("explain");
+  if(picked !== undefined){ ex.style.display="block"; ex.textContent = (picked===item.a?"정답입니다. ":"오답입니다. ") + item.e; }
+  else ex.style.display="none";
+  renderStats();
+}
+function pick(i,j){ answered[i]=j; render(); }
+function renderStats(){
+  let html = "<strong>과목별 정답률</strong>";
+  for(let s=1;s<=5;s++){
+    const qs = QUESTIONS.map((q,i)=>({...q,i})).filter(q=>q.s===s && answered[q.i]!==undefined);
+    const right = qs.filter(q=>answered[q.i]===q.a).length;
+    const pct = qs.length ? Math.round(right/qs.length*100) : 0;
+    html += `<div>${SUBJECTS[s]} — ${qs.length?right+"/"+qs.length+" ("+pct+"%)":"아직 안 풂"}</div><div class="bar"><div style="width:${pct}%"></div></div>`;
+  }
+  const wrong = QUESTIONS.filter((q,i)=>answered[i]!==undefined && answered[i]!==q.a).length;
+  html += `<div>오답 ${wrong}문항 · 푼 문제 ${Object.keys(answered).length} / ${QUESTIONS.length}</div>`;
+  $("stats").innerHTML = html;
+}
+$("prev").onclick = ()=>{ index = Math.max(0,index-1); render(); };
+$("next").onclick = ()=>{ index = Math.min(list().length-1,index+1); render(); };
+render();
+</script>
+</body>
+</html>
